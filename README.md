@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# nextjs-paywall
 
-## Getting Started
+A Next.js 16 paywall starter: better-auth (email/password + optional Google) for accounts, Stripe Checkout for billing, and a server-side gate on protected pages.
 
-First, run the development server:
+## How the paywall works
+
+- **Auth:** better-auth stores users/sessions in SQLite (Drizzle). Sign-in/up forms live at `/sign-in` and `/sign-up`.
+- **Billing:** the pricing page (`/pricing`) posts to `/api/checkout`, which creates a Stripe Checkout Session and redirects to Stripe's hosted page. The user id is attached as `client_reference_id` + subscription metadata.
+- **Sync:** Stripe webhooks (`/api/webhooks/stripe`) are the single source of truth. They verify the signature and upsert the `subscription` table (`checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.paid/payment_failed`).
+- **Gate:** `/dashboard` and `/dashboard/premium` are server components that call `requireActiveAccess()` (`lib/access.ts`), which redirects to `/sign-in` or `/pricing` unless the local subscription row has `status = "active"`. Enforcement is server-side only — client checks would be bypassable.
+
+## Setup
+
+1. Install deps and copy env:
+
+   ```bash
+   npm install
+   cp .env.example .env   # then fill in the values below
+   ```
+
+2. Required env vars:
+
+   | Var | Where to find it |
+   | --- | --- |
+   | `BETTER_AUTH_SECRET` | any 32+ char random string |
+   | `BETTER_AUTH_URL` | `http://localhost:3000` in dev |
+   | `DATABASE_URL` | `./local.db` |
+   | `STRIPE_SECRET_KEY` | Stripe Dashboard → Developers → API keys |
+   | `STRIPE_WEBHOOK_SECRET` | from `stripe listen` (dev) or Dashboard → Webhooks |
+   | `STRIPE_PRICE_ID` | the recurring price for the monthly plan |
+
+   Optional: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` for Google sign-in.
+
+3. Create the database tables:
+
+   ```bash
+   npm run db:push
+   ```
+
+4. Run the app:
+
+   ```bash
+   npm run dev
+   ```
+
+## Local Stripe webhook testing
+
+Install the [Stripe CLI](https://docs.stripe.com/stripe-cli), then forward events to your dev server:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+stripe listen --forward-to localhost:3000/api/webhooks/stripe
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Copy the printed `whsec_...` signing secret into `STRIPE_WEBHOOK_SECRET` in `.env` and restart `npm run dev`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To test the full flow without real cards, use Stripe's test mode and card `4242 4242 4242 4242`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Plan configuration
 
-## Learn More
+Plans are defined in `lib/plans.ts` — display price, feature list, and the env var holding the Stripe price ID. The monthly plan reads `STRIPE_PRICE_ID`.
 
-To learn more about Next.js, take a look at the following resources:
+## Routes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Route | Purpose |
+| --- | --- |
+| `/` | Landing page |
+| `/sign-in`, `/sign-up` | Auth forms |
+| `/pricing` | Plan cards; posts to `/api/checkout` |
+| `/dashboard` | Gated — requires an active subscription |
+| `/dashboard/premium` | Gated — example premium content |
+| `/checkout/success`, `/checkout/canceled` | Stripe redirect targets |
+| `POST /api/checkout` | Creates a Stripe Checkout Session |
+| `POST /api/portal` | Opens the Stripe billing portal (cancel/manage) |
+| `POST /api/webhooks/stripe` | Stripe webhook receiver |
