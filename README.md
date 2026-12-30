@@ -37,6 +37,8 @@ A Next.js 16 paywall starter: better-auth (email/password + optional Google) for
    npm run db:push
    ```
 
+   (`npm run db:generate` + `npm run db:migrate` are available for migration-file workflows; `npm run db:studio` opens Drizzle Studio.)
+
 4. Run the app:
 
    ```bash
@@ -69,6 +71,7 @@ Plans are defined in `lib/plans.ts` — display price, feature list, and the env
 | `/dashboard` | Gated — requires an active subscription |
 | `/dashboard/premium` | Gated — example premium content |
 | `/checkout/success`, `/checkout/canceled` | Stripe redirect targets |
+| `/api/auth/[...all]` | better-auth handler (sign-in/up, sessions) |
 | `POST /api/checkout` | Creates a Stripe Checkout Session |
 | `POST /api/portal` | Opens the Stripe billing portal (cancel/manage) |
 | `POST /api/webhooks/stripe` | Stripe webhook receiver |
