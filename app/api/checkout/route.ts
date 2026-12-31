@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getStripe } from "@/lib/stripe";
 import { getSessionUser } from "@/lib/access";
+import { getSubscription, hasActiveAccess } from "@/lib/subscription";
 import { plans } from "@/lib/plans";
 
 /**
@@ -11,6 +12,10 @@ import { plans } from "@/lib/plans";
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) redirect("/sign-in");
+
+  // Already paying? Don't let them create a second subscription.
+  const existing = await getSubscription(user.id);
+  if (hasActiveAccess(existing)) redirect("/dashboard");
 
   const form = await request.formData();
   const planId = String(form.get("plan") ?? "monthly");

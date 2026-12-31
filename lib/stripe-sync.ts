@@ -77,11 +77,14 @@ export async function syncSubscriptionFromStripe(
     cancelAtPeriodEnd: stripeSub.cancel_at_period_end,
   };
 
+  // Conflict on user_id (the schema's unique constraint): resubscribing after
+  // a cancellation repoints the existing row at the new Stripe subscription
+  // instead of failing the insert and wedge-ing the webhook in a retry loop.
   await db
     .insert(subscription)
     .values(values)
     .onConflictDoUpdate({
-      target: subscription.stripeSubscriptionId,
+      target: subscription.userId,
       set: {
         userId: values.userId,
         stripeCustomerId: values.stripeCustomerId,
