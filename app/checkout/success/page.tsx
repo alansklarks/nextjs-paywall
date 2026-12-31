@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubscriptionStatus } from "@/components/subscription-status";
 
 export default function CheckoutSuccessPage() {
   return (
@@ -10,6 +11,7 @@ export default function CheckoutSuccessPage() {
         Thanks for subscribing. Access activates as soon as the webhook lands —
         give it a few seconds, then head to your dashboard.
       </p>
+      <SubscriptionStatus />
       <Link
         href="/dashboard"
         className="rounded-full bg-foreground px-6 py-3 font-medium text-background transition-colors hover:bg-zinc-800 dark:hover:bg-zinc-200"

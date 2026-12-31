@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
@@ -12,38 +13,45 @@ type Props = {
   mode: "sign-in" | "sign-up";
 };
 
+type FormValues = {
+  name?: string;
+  email: string;
+  password: string;
+};
+
 export function AuthForm({ mode }: Props) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const { register, handleSubmit, formState } = useForm<FormValues>({
+    defaultValues: { name: "", email: "", password: "" },
+  });
+  const isSubmitting = formState.isSubmitting;
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setPending(true);
-    try {
-      const { error } =
-        mode === "sign-up"
-          ? await authClient.signUp.email({ email, password, name })
-          : await authClient.signIn.email({ email, password });
+  async function onSubmit(values: FormValues) {
+    setServerError(null);
+    const { error } =
+      mode === "sign-up"
+        ? await authClient.signUp.email({
+            email: values.email,
+            password: values.password,
+            name: values.name ?? "",
+          })
+        : await authClient.signIn.email({
+            email: values.email,
+            password: values.password,
+          });
 
-      if (error) {
-        setError(error.message ?? "Something went wrong");
-        return;
-      }
-      router.push("/dashboard");
-      router.refresh();
-    } finally {
-      setPending(false);
+    if (error) {
+      setServerError(error.message ?? "Something went wrong");
+      return;
     }
+    router.push("/dashboard");
+    router.refresh();
   }
 
   return (
     <form
-      onSubmit={onSubmit}
+      onSubmit={handleSubmit(onSubmit)}
       className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950"
     >
       <h1 className="text-xl font-semibold">
@@ -53,12 +61,7 @@ export function AuthForm({ mode }: Props) {
       {mode === "sign-up" && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="name">Name</Label>
-          <Input
-            id="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
+          <Input id="name" {...register("name")} required />
         </div>
       )}
 
@@ -67,9 +70,13 @@ export function AuthForm({ mode }: Props) {
         <Input
           id="email"
           type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
+          {...register("email", {
+            required: "Email is required",
+            pattern: {
+              value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+              message: "Invalid email address",
+            },
+          })}
         />
       </div>
 
@@ -78,21 +85,20 @@ export function AuthForm({ mode }: Props) {
         <Input
           id="password"
           type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          minLength={8}
+          {...register("password", {
+            required: "Password is required",
+            minLength: {
+              value: 8,
+              message: "Password must be at least 8 characters",
+            },
+          })}
         />
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {serverError && <p className="text-sm text-red-600">{serverError}</p>}
 
-      <Button type="submit" disabled={pending} className="w-full">
-        {pending
-          ? "Please wait…"
-          : mode === "sign-up"
-            ? "Sign up"
-            : "Sign in"}
+      <Button type="submit" disabled={isSubmitting} className="w-full">
+        {isSubmitting ? "Please wait…" : mode === "sign-up" ? "Sign up" : "Sign in"}
       </Button>
 
       <p className="text-center text-sm text-zinc-500">
